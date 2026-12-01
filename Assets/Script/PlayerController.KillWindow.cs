@@ -139,6 +139,24 @@ namespace Deadline4Sec
             return limit;
         }
 
+        // Tutorial stomp cue (2026-12-01): if a down swipe came now (a slam from
+        // high enough, else a fast fall, both falling at a fixed speed), the
+        // runner's z when its feet reach headY. False on the ground or below it.
+        public bool TryPredictDownSwipe(float headY, out float arrivalZ)
+        {
+            arrivalZ = 0f;
+            if (isGrounded || characterController == null || movementState == MovementState.WallRun)
+                return false;
+            Bounds self = characterController.bounds;
+            float drop = self.min.y - headY;
+            if (drop <= 0f)
+                return false;
+            bool slam = TryGetGroundDistance(out float height, out _) && height >= groundSlamMinHeight;
+            float fall = slam ? groundSlamFallSpeed : fastFallSpeed;
+            arrivalZ = self.center.z + ForwardSpeedNow * drop / Mathf.Max(0.1f, fall);
+            return true;
+        }
+
         // Where the window's end can't be told ahead: how soon the runner meets it.
         private float ContactSeconds(Bounds target)
         {

@@ -9,7 +9,7 @@ namespace Deadline4Sec.Editor
 {
     // Windows (x64) player of the enabled build scenes, in
     // Builds/Windows/Deadline4Sec.exe. The game is a portrait phone layout, so
-    // the window opens 540x960 (resizable) instead of a landscape full screen.
+    // the window opens 540x960 instead of a landscape full screen, and stays so.
     public static class WindowsBuild
     {
         [MenuItem("Deadline 4 Sec/Build Windows")]
@@ -36,10 +36,7 @@ namespace Deadline4Sec.Editor
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
             UnityEditor.Rendering.CoreBuildData.instance.Dispose();
 
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
-            PlayerSettings.defaultScreenWidth = 540;
-            PlayerSettings.defaultScreenHeight = 960;
-            PlayerSettings.resizableWindow = true;
+            ApplyWindowSettings();
 
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled)
                 .Select(scene => scene.path).ToArray();
@@ -55,6 +52,19 @@ namespace Deadline4Sec.Editor
                       " MB, " + summary.totalTime.TotalSeconds.ToString("F0") + " s, " + summary.totalErrors + " errors)");
             if (summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException("Windows build " + summary.result);
+        }
+
+        // A 540x960 window that stays one (2026-12-01): a full screen stretched
+        // the portrait layout over a landscape monitor and broke it. No Alt+Enter,
+        // no resizing / maximising; PortraitWindow puts back anything else (a full
+        // screen remembered from an older build, for one).
+        public static void ApplyWindowSettings()
+        {
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 540;
+            PlayerSettings.defaultScreenHeight = 960;
+            PlayerSettings.resizableWindow = false;
+            PlayerSettings.allowFullscreenSwitch = false;
         }
     }
 }

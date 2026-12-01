@@ -226,6 +226,7 @@
 - **줄바꿈**: TMP Settings의 Modern Hangul Line Breaking을 켬(한국어가 단어 중간에서 끊기지 않음, 게임 전체 적용).
 - **테스트**: `TutorialAcceptanceTests.SpeakerBriefsTimerThenSwipeGuideFollowsPromptAndSkipRestoresHud`, `HeldLessonTakesOnlyItsSwipeAndAWrongMoveRetriesByItself` + 레슨 10개 재생 테스트(브리핑은 탭, 모든 레슨이 정지 대기를 거침).
 
+- **FastFall 단계 삭제 / Stomp 안내 타이밍(2026-12-01)**: 8번째 FAST FALL 레슨 삭제(레슨 9개: … AIR HOMING → STOMP → GROUND SLAM, `TutorialCourse.asset`·기본 단계에서 제거, 조건 enum 값은 직렬화 호환을 위해 유지). STOMP 단계에서 빌드에서만 실패하던 문제: "아래로" 안내가 지상 적까지 3.4m가 되는 첫 프레임에 떴는데, 빌드는 프레임 제한이 없어(수백~수천 fps) 정확히 3.4m에서 멈추고 그 지점의 슬램이 적 머리 앞쪽 끝에 떨어져 정면 공격 범위에 먼저 걸림(에디터 60fps는 한 프레임 0.2m 늦게 멈춰 우연히 성공). 이제 `PlayerController.TryPredictDownSwipe`로 지금 내리면 발이 머리 높이에 닿는 z를 예측해 머리 중앙 0.2m 앞에 오는 순간 안내. 테스트: `DisplayedCuesAlsoCompleteAtAnUncappedFrameRate`(2000fps 전체 튜토리얼).
 ## Near Miss 판정 / Ground Slam 착지 (2026-11-01)
 
 - **Near Miss = 마지막 순간 회피**: 기존 조건(장애물 주변 near 구역을 몸 전체가 지나가고 닿지 않음)에 더해, 장애물 앞 `lastMomentDistance`(기본 2.6m) 안에서 장애물과 정면으로 겹치는(좌우·높이) 충돌 코스에 있었어야 함(`Obstacle.HeadingInto`). 옆 레인으로 그냥 지나가거나(예: 전철 옆 레인 통과) 미리 피하면 Near Miss가 아님. 테스트 `ClosePassAwardsOneNearMiss`(막판 회피 = 인정), `StraightClosePassIsNotANearMiss`(옆 통과 = 불인정).
@@ -325,6 +326,13 @@
 - `AreaAtmosphere.SetBackView`: 메뉴 동안 같은 낮은 안개 메시·재질을 뒤쪽에 한 장 더(레일 중앙은 기존처럼 비움, 셰이더 Drift로 천천히 흐름), 파티클은 앞쪽 대신 뒤쪽 배경에 영역 비율의 30%로 천천히 떠오르는 영혼 입자. 거리 안개는 기존 영역 값(28~270m) 그대로.
 - 비용: 렌더러 41개, 삼각형 약 9.4k, 재질 5종(새 인스턴스는 시계탑 1개), 콜라이더 0, 실시간 라이트 추가 없음. 2D UI·카메라·게임플레이 코드는 건드리지 않음.
 - Inspector(Environment > EnvironmentScroller, "Main menu backdrop"): 켜기, 레일 길이, 기둥 거리/시작/개수, 시계탑 위치/크기/Tint/Glow/Fog, 시곗바늘 속도, 첨탑 수, 원경 거리. 테스트: `MainMenuBackdropAcceptanceTests`.
+
+## 플레이 테스트 피드백 (2026-12-01)
+
+- **랭킹 등록 건너뛰기**: 전시 닉네임 입력 카드(높이 640 → 700)의 REGISTER 아래에 작은 "랭킹 등록 건너뛰기" 버튼(`SkipRegistrationButton`, 340x58). 누르면 기록 없이 랭킹 화면으로(아래 줄 "이번 점수 N · 랭킹 미등록"), RETRY 후 다음 결과에서 이름을 다시 물음, FINISH는 그대로. `ExhibitionUI.SkipRegistration`.
+- **적 측면 공격 살짝 늦게**: 지상 적(`Enemy.prefab`)의 좌·우 `SideAttackZone` 앞쪽 끝을 적 중심 -1.5m → -0.75m(뒤쪽 +1.5m 그대로, 콜라이더 center z 0.375 / size z 2.25). 옆 레인을 지날 때 0.75m(12m/s 기준 약 0.06초) 늦게 공격하고, 레인 공격의 처치 가능 구간도 같은 만큼 늦게까지 열림(`TryGetKillWindow`가 이 범위로 계산). 더 조절하려면 이 두 콜라이더의 center z/size z.
+- **Windows 창 세로 고정**: `WindowsBuild.ApplyWindowSettings`가 창 모드 540x960, 크기 조절·최대화 끔(`resizableWindow`), Alt+Enter 전체화면 전환 끔(`allowFullscreenSwitch`). 실행 중 `PortraitWindow`(스탠드얼론 빌드에만)가 0.5초마다 확인해, 전체화면이거나 9:16이 아닌 창(예전 빌드에서 전체화면으로 끈 기록이 레지스트리에 남은 경우 등)을 바탕화면 높이 88% 안의 9:16 창으로 되돌림.
+- 테스트: `ExhibitionResultFlowAcceptanceTests.TheRegistrationCanBeSkipped`, `PlaytestTuningAcceptanceTests`.
 
 ## Area / Biome (2026-11-06, AreaBiome,Pacing.md)
 

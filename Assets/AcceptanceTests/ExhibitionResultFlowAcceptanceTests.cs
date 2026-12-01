@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
@@ -181,6 +182,72 @@ namespace Deadline4Sec.AcceptanceTests
                 yield return Until(() => State() == "Tutorial", "the next visitor's tutorial");
                 Call(Flow(), "FinishTutorial", false);
                 yield return Until(() => State() == "Playing", "the next visitor's run");
+                yield return new ExitPlayMode();
+            }
+            finally
+            {
+                S(Service, "UseFolderForTests", new object[] { null });
+                S(Mode, "OverrideForTests", new object[] { null });
+                S(Session, "ResetExhibitionSession");
+                RestorePrefs();
+                string dir = UnityEditor.SessionState.GetString("exr_folder", "");
+                if (dir.Length > 0 && Directory.Exists(dir))
+                    Directory.Delete(dir, true);
+            }
+        }
+
+        // 2026-12-01: a small button under REGISTER skips the registration: on to
+        // the ranking without a line; after a RETRY the name is asked for again.
+        [UnityTest]
+        public IEnumerator TheRegistrationCanBeSkipped()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "deadline-exr-" + Guid.NewGuid().ToString("N"));
+            UnityEditor.SessionState.SetString("exr_folder", folder);
+            SavePrefs();
+            try
+            {
+                S(Mode, "OverrideForTests", true);
+                EditorSceneManager.OpenScene("Assets/Scenes/EndlessRun.unity");
+                yield return new EnterPlayMode();
+                folder = UnityEditor.SessionState.GetString("exr_folder", folder);
+                S(Mode, "OverrideForTests", true);
+                S(Service, "UseFolderForTests", folder);
+                S(Session, "ResetExhibitionSession");
+                T("ExhibitionUI").GetMethod("OnSceneLoaded", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { default(UnityEngine.SceneManagement.Scene), default(UnityEngine.SceneManagement.LoadSceneMode) });
+                yield return Until(() => UiFlow() == "WaitingForPlayer", "the start screen");
+                Call(Ui(), "TapStart");
+                yield return Until(() => State() == "Tutorial", "the tutorial");
+                Call(Flow(), "FinishTutorial", false);
+                yield return Until(() => State() == "Playing", "the run");
+                Call(Get("GameTimer"), "TriggerGameOver");
+                yield return Until(() => UiFlow() == "RevivePrompt", "ONE MORE CHANCE");
+                Call(Ui(), "FinishRun");
+                yield return Until(() => UiFlow() == "NicknameEntry", "the nickname entry");
+
+                Transform panel = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                    .First(t => t.name == "NicknameEntry" && t.gameObject.activeInHierarchy);
+                Transform register = panel.GetComponentsInChildren<Transform>(true).First(t => t.name == "REGISTERButton");
+                Transform skip = panel.GetComponentsInChildren<Transform>(true).First(t => t.name == "SkipRegistrationButton");
+                Assert.IsTrue(skip.gameObject.activeInHierarchy);
+                RectTransform r = (RectTransform)register, s = (RectTransform)skip;
+                Assert.Less(s.anchoredPosition.y + s.sizeDelta.y * 0.5f, r.anchoredPosition.y - r.sizeDelta.y * 0.5f, "Under REGISTER.");
+                Assert.Less(s.sizeDelta.x * s.sizeDelta.y, r.sizeDelta.x * r.sizeDelta.y * 0.5f, "Small.");
+                Assert.Less(s.anchoredPosition.y - s.sizeDelta.y * 0.5f, 0f);
+                Assert.GreaterOrEqual(s.anchoredPosition.y - s.sizeDelta.y * 0.5f, -((RectTransform)skip.parent).sizeDelta.y * 0.5f, "Inside the card.");
+
+                skip.GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual("Ranking", UiFlow(), "On to the ranking.");
+                Assert.AreEqual(0, Count(), "Nothing registered.");
+                Assert.IsFalse((bool)S(Session, "HasNickname"));
+
+                // RETRY: the name is asked for again after the next run.
+                Call(Ui(), "RetryAsSameVisitor");
+                yield return Until(() => State() == "Playing", "the retry run");
+                Call(Get("GameTimer"), "TriggerGameOver");
+                yield return Until(() => UiFlow() == "RevivePrompt", "the free revive again");
+                Call(Ui(), "FinishRun");
+                yield return Until(() => UiFlow() == "NicknameEntry", "the nickname entry again");
                 yield return new ExitPlayMode();
             }
             finally

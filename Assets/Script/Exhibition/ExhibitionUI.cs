@@ -230,6 +230,17 @@ namespace Deadline4Sec
             return true;
         }
 
+        // Not listed: on to the ranking without a line of their own (RETRY asks
+        // for the name again after the next run; FINISH as usual).
+        public bool SkipRegistration()
+        {
+            if (Current != Flow.NicknameEntry)
+                return false;
+            ExhibitionSession.RecordScore(pendingScore);
+            ShowRanking();
+            return true;
+        }
+
         private void ShowRanking()
         {
             HideAll();
@@ -294,7 +305,9 @@ namespace Deadline4Sec
             }
             int rank = ExhibitionLeaderboardService.RankOf(you);
             ExhibitionScoreEntry best = ExhibitionLeaderboardService.Find(you);
-            yourRankLabel.text = rank > rows.Count && best != null
+            yourRankLabel.text = Current == Flow.Ranking && !ExhibitionSession.HasNickname
+                ? $"이번 점수 {pendingScore.ToString("N0", CultureInfo.InvariantCulture)} · 랭킹 미등록"
+                : rank > rows.Count && best != null
                 ? $"YOUR RANK  {rank}위   {best.nickname}   {best.score.ToString("N0", CultureInfo.InvariantCulture)}"
                 : best != null && pendingScore < best.score
                     ? $"이번 점수 {pendingScore.ToString("N0", CultureInfo.InvariantCulture)} · 최고 기록 유지"
@@ -519,7 +532,7 @@ namespace Deadline4Sec
         private void BuildNickname()
         {
             nicknamePanel = Layer("NicknameEntry", new Color(0f, 0f, 0f, 0.7f));
-            RectTransform card = Card(nicknamePanel.transform, new Vector2(660f, 640f));
+            RectTransform card = Card(nicknamePanel.transform, new Vector2(660f, 700f));
             Label(card, "REGISTER YOUR SCORE", new Vector2(0f, 245f), new Vector2(600f, 50f), 32f, LightPink);
             nicknameScore = Label(card, "0", new Vector2(0f, 175f), new Vector2(600f, 90f), 76f, Gold);
             nicknameScore.font = GameFont.NumberAsset;
@@ -530,6 +543,15 @@ namespace Deadline4Sec
             nicknameError = Label(card, "", new Vector2(0f, -90f), new Vector2(560f, 36f), 24f, new Color(1f, 0.45f, 0.45f));
             MakeButton(card, "REGISTER", "랭킹에 등록", new Vector2(0f, -195f), new Vector2(460f, 110f), Pink,
                 () => SubmitNickname(nicknameInput.text));
+            // 2026-12-01: a small way past it, for a visitor who'd rather not be listed.
+            GameObject skip = MakeButton(card, "랭킹 등록 건너뛰기", null, new Vector2(0f, -297f), new Vector2(340f, 58f),
+                ButtonColor, () => SkipRegistration());
+            skip.name = "SkipRegistrationButton";
+            foreach (TMP_Text label in skip.GetComponentsInChildren<TMP_Text>())
+            {
+                label.fontSize = 26f;
+                label.color = new Color(1f, 1f, 1f, 0.8f);
+            }
             nicknameInput.onSubmit.AddListener(value => SubmitNickname(value));
         }
 
