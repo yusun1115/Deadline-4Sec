@@ -214,21 +214,6 @@ MonoBehaviour:
     completeCondition: 7
     pauseForInput: 1
     successText: 
-  - stepId: fast_fall
-    kind: 1
-    title: FAST FALL
-    dialogueText: "\uC810\uD504\uD55C \uB2E4\uC74C, \uACF5\uC911\uC5D0\uC11C \uC544\uB798\uB85C
-      \uC2A4\uC640\uC774\uD504\uD558\uBA74 \uBE60\uB974\uAC8C \uCC29\uC9C0\uD574."
-    followUpText: "\uC9C0\uAE08! \uC544\uB798\uB85C \uC2A4\uC640\uC774\uD504!"
-    highlightTarget: 0
-    dimBackground: 0
-    requiredInputType: 3
-    showSwipeGuide: 1
-    autoAdvance: 1
-    nextDelay: 0.6
-    completeCondition: 8
-    pauseForInput: 1
-    successText: 
   - stepId: stomp
     kind: 1
     title: STOMP

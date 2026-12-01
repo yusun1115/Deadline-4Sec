@@ -21,7 +21,7 @@ namespace Deadline4Sec.AcceptanceTests
         };
 
         [UnityTest]
-        public IEnumerator DisplayedCuesCompleteTenRealLessonsAndEnterNormalRun()
+        public IEnumerator DisplayedCuesCompleteNineRealLessonsAndEnterNormalRun()
         {
             return Replay(60, "tutorial-replay.txt");
         }
@@ -31,6 +31,19 @@ namespace Deadline4Sec.AcceptanceTests
         {
             return Replay(30, "tutorial-replay-30fps.txt");
         }
+
+        // Builds run without a frame cap (2026-12-01): at a few hundred to
+        // thousands of FPS the Stomp lesson's cue came at exactly its old 3.4 m
+        // and the stomp landed on the front edge of the head, into the enemy's
+        // front attack. The cue now waits for a landing on the head.
+        [UnityTest]
+        public IEnumerator DisplayedCuesAlsoCompleteAtAnUncappedFrameRate()
+        {
+            return Replay(2000, "tutorial-replay-2000fps.txt");
+        }
+
+        // About 25 s of lessons at the given rate, with room to spare.
+        private static int FrameLimit(int fps) => Mathf.Max(20000, fps * 400);
 
         private static IEnumerator Replay(int fps, string evidenceFile)
         {
@@ -50,7 +63,7 @@ namespace Deadline4Sec.AcceptanceTests
                 SceneFlowAcceptanceTests.AssertAllTextUsesGameFont();
                 int previousStep = -1, frames = 0, holds = 0;
                 float lastInput = float.NegativeInfinity;
-                while (Read(tutorial, "State").ToString() != "Complete" && frames++ < 20000)
+                while (Read(tutorial, "State").ToString() != "Complete" && frames++ < FrameLimit(fps))
                 {
                     string state = Read(tutorial, "State").ToString();
                     int step = (int)Read(tutorial, "StepIndex");
@@ -59,7 +72,7 @@ namespace Deadline4Sec.AcceptanceTests
                         trace.AppendLine($"STEP {step + 1} t={Time.time:F2}");
                         previousStep = step;
                         lastInput = float.NegativeInfinity;
-                        if (step == 0 || step == 8 || step == 9)
+                        if (step == 0 || step == 7 || step == 8)
                             SceneFlowAcceptanceTests.CaptureIntroFrame(Camera.main, "tutorial-step-" + (step + 1));
                     }
                     if (state == "Failed")
@@ -77,7 +90,7 @@ namespace Deadline4Sec.AcceptanceTests
                         if (prompt != "None")
                         {
                             trace.AppendLine($"INPUT {prompt}{(held ? " (held)" : "")} {Describe(player, tutorial)}");
-                            if (prompt == "Down" && step == 9)
+                            if (prompt == "Down" && step == 8)
                             {
                                 object[] ground = { 0f, Vector3.zero };
                                 bool found = (bool)player.GetType().GetMethod("TryGetGroundDistance",
@@ -93,10 +106,10 @@ namespace Deadline4Sec.AcceptanceTests
                         System.Threading.Thread.Sleep(1);
                     yield return null;
                 }
-                Assert.Less(frames, 20000, trace.ToString());
-                Assert.GreaterOrEqual(holds, 10, "Every lesson stops the game for its swipe.\n" + trace);
+                Assert.Less(frames, FrameLimit(fps), trace.ToString());
+                Assert.GreaterOrEqual(holds, 9, "Every lesson stops the game for its swipe.\n" + trace);
                 Assert.AreEqual(1f, Time.timeScale);
-                Assert.AreEqual(10, Read(tutorial, "CompletedSteps"));
+                Assert.AreEqual(9, Read(tutorial, "CompletedSteps"));
                 Assert.AreEqual(0, Read(tutorial, "FailureCount"));
                 AssertRecordsUnchanged();
                 Assert.AreEqual(1, PlayerPrefs.GetInt("Deadline4Sec.TutorialCompleted"));
@@ -121,7 +134,7 @@ namespace Deadline4Sec.AcceptanceTests
                 Assert.IsFalse((bool)Read(Get("GameTimer"), "IsRunning"));
                 Assert.AreEqual(1f, Time.timeScale);
                 AssertRecordsUnchanged();
-                trace.AppendLine("PASS: 10 actual lessons, no failure, records preserved, back to the title.");
+                trace.AppendLine("PASS: 9 actual lessons, no failure, records preserved, back to the title.");
             }
             finally
             {

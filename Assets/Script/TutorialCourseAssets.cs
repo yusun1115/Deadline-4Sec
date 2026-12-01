@@ -18,7 +18,7 @@ namespace Deadline4Sec
         public Sprite swipeHand;     // tutorial_swipe_hand (finger up)
         public TutorialPresentation presentation = new TutorialPresentation();
 
-        [Header("Steps: briefing (InfoOnly) first, then the 10 lessons in course order")]
+        [Header("Steps: briefing (InfoOnly) first, then the 9 lessons in course order")]
         public TutorialStep[] steps;
 
         public bool IsValid => groundEnemy != null && airEnemy != null &&
@@ -44,7 +44,7 @@ namespace Deadline4Sec
             }
             if (valid)
                 return steps;
-            Debug.LogWarning("TutorialCourse steps do not match the 10 lessons in order; using the built-in steps.");
+            Debug.LogWarning("TutorialCourse steps do not match the lessons in order; using the built-in steps.");
             return defaults;
         }
     }

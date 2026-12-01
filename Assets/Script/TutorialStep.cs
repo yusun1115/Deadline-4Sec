@@ -81,8 +81,8 @@ namespace Deadline4Sec
                 TutorialInputType.SwipeLeft, TutorialCondition.NearMiss),
             Lesson("air_homing", "AIR HOMING", "위로 한 번 스와이프하면 공중 적에게 날아가 베어! 처치 직후 오른쪽으로 스와이프해 옆 적까지 이어서 베어!",
                 TutorialInputType.SwipeUp, TutorialCondition.AirHomingKills),
-            Lesson("fast_fall", "FAST FALL", "점프한 다음, 공중에서 아래로 스와이프하면 빠르게 착지해.",
-                TutorialInputType.SwipeUp, TutorialCondition.FastFallLanding, "지금! 아래로 스와이프!"),
+            // The Fast Fall lesson was taken out (2026-12-01); its condition stays in the enum
+            // so the serialized conditions of the course asset keep their values.
             Lesson("stomp", "STOMP", "위로 스와이프해 공중 적을 베고 왼쪽 스와이프로 이어간 뒤, 아래로 스와이프해서 적의 머리를 밟아!",
                 TutorialInputType.SwipeUp, TutorialCondition.Stomp),
             Lesson("ground_slam", "GROUND SLAM", "위로 스와이프해 공중 적을 밟고 높이 올라간 뒤, 아래로 스와이프! 땅을 내려찍어 주변 적까지 한 번에!",

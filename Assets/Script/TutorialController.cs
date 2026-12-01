@@ -11,7 +11,14 @@ namespace Deadline4Sec
         // Briefing (2026-11-01): the InfoOnly steps the speaker explains before the lessons.
         public enum LessonState { Inactive, Preparing, Active, Success, Failed, Complete, Briefing }
         public enum LessonInput { None, Left, Right, Up, Down }
-        public const int LessonCount = 10;
+        // 2026-12-01: the Fast Fall lesson (was 8th) is gone; Stomp and Ground Slam follow Air Homing.
+        public const int LessonCount = 9;
+        private const int StompStep = 7, SlamStep = 8;
+        // Stomp cue: the down swipe is asked for once it would land this close
+        // short of the head's centre (later frames only land nearer the centre).
+        // A fixed distance put the landing on the front edge of the head at a
+        // high frame rate, into the enemy's front attack (builds, 2026-12-01).
+        private const float StompCueShort = 0.2f;
         // Near Miss lesson: the gap (m) to the block when the dodge is asked for.
         // At the practice speed (6 m/s) a dodge counts from ~0.45 to ~1.0 m.
         private const float NearMissCueDistance = 0.75f;
@@ -173,7 +180,7 @@ namespace Deadline4Sec
                 feedback.StopAllFeedback();
             ClearStage();
             player.ResetPracticePose(startPose, StepIndex == 5 ? 1 : 0);
-            run.BeginPractice(StepIndex >= 8 ? 12f : 6f);
+            run.BeginPractice(StepIndex >= StompStep ? 12f : 6f);
             left = right = jumped = slid = fastFall = laneKill = nearMiss = stomp = slam = false;
             leftLaneReached = false;
             jumpCoveredObstacle = slideCoveredObstacle = recoveredLowTimer = false;
@@ -199,12 +206,12 @@ namespace Deadline4Sec
                     AddEnemy(assets.airEnemy, 0f, 2.4f, 6f);
                     AddEnemy(assets.airEnemy, 2.5f, 3.5f, 12f);
                     break;
-                case 8:
+                case StompStep:
                     AddEnemy(assets.airEnemy, 0f, 2.4f, 6f);
                     AddEnemy(assets.airEnemy, -2.5f, 6f, 11.5f);
                     AddEnemy(assets.groundEnemy, -2.5f, 0.74f, 15.5f);
                     break;
-                case 9:
+                case SlamStep:
                     AddEnemy(assets.airEnemy, 0f, 2.4f, 6f);
                     AddEnemy(assets.airEnemy, 0f, 5.5f, 12f);
                     AddEnemy(assets.airEnemy, 0f, 8.5f, 18f);
@@ -225,7 +232,7 @@ namespace Deadline4Sec
                 yield return null;
             if (State != LessonState.Preparing)
                 yield break;
-            run.BeginPractice(StepIndex >= 8 ? 12f : 6f);
+            run.BeginPractice(StepIndex >= StompStep ? 12f : 6f);
             timer.BeginPractice();
             State = LessonState.Active;
             player.enabled = true;
@@ -387,12 +394,9 @@ namespace Deadline4Sec
                 if (!left && sameLane && block.min.z - body.max.z <= NearMissCueDistance)
                     PromptInput = LessonInput.Left;
             }
-            else if (StepIndex == 7)
-                PromptInput = player.IsGrounded && !jumped ? LessonInput.Up :
-                    !player.IsGrounded && body.min.y > 0.6f && !fastFall ? LessonInput.Down : LessonInput.None;
             else if (!player.IsHoming)
             {
-                int climbKills = StepIndex == 9 ? 3 : 2;
+                int climbKills = StepIndex == SlamStep ? 3 : 2;
                 if (airKills < climbKills && NextEnemy != null)
                 {
                     if (player.IsGrounded)
@@ -409,10 +413,9 @@ namespace Deadline4Sec
                             (dx > 0f ? LessonInput.Right : LessonInput.Left) : LessonInput.Up;
                     }
                 }
-                else if (StepIndex == 8 && NextEnemy != null &&
-                    NextEnemy.transform.position.z - player.transform.position.z <= 3.4f && !player.IsFastFalling)
+                else if (StepIndex == StompStep && NextEnemy != null && !player.IsFastFalling && StompLandsNow(NextEnemy))
                     PromptInput = LessonInput.Down;
-                else if (StepIndex == 9 && !slam && !player.IsFastFalling)
+                else if (StepIndex == SlamStep && !slam && !player.IsFastFalling)
                     PromptInput = LessonInput.Down;
             }
             if (AutoHomingPending)
@@ -425,6 +428,16 @@ namespace Deadline4Sec
                 guide == LessonInput.Up ? "W / ↑" : guide == LessonInput.Down ? "S / ↓" : null;
 #endif
             ui.SetGuide(guide, keys);
+        }
+
+        // Would a down swipe now come down on the enemy's head, not short of it?
+        private bool StompLandsNow(Enemy enemy)
+        {
+            Collider head = enemy.GetComponent<Collider>();
+            if (head == null)
+                return false;
+            Bounds b = head.bounds;
+            return player.TryPredictDownSwipe(b.max.y, out float arrivalZ) && arrivalZ >= b.center.z - StompCueShort;
         }
 
         private void OnAction(PlayerController.PlayerAction action)
