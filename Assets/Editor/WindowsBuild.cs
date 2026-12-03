@@ -9,7 +9,7 @@ namespace Deadline4Sec.Editor
 {
     // Windows (x64) player of the enabled build scenes, in
     // Builds/Windows/Deadline4Sec.exe. The game is a portrait phone layout, so
-    // the window opens 540x960 instead of a landscape full screen, and stays so.
+    // it fills the display's height at 9:16 (ApplyWindowSettings, PortraitWindow).
     public static class WindowsBuild
     {
         [MenuItem("Deadline 4 Sec/Build Windows")]
@@ -54,17 +54,27 @@ namespace Deadline4Sec.Editor
                 throw new BuildFailedException("Windows build " + summary.result);
         }
 
-        // A 540x960 window that stays one (2026-12-01): a full screen stretched
-        // the portrait layout over a landscape monitor and broke it. No Alt+Enter,
-        // no resizing / maximising; PortraitWindow puts back anything else (a full
-        // screen remembered from an older build, for one).
+        // Portrait on any monitor (2026-12-01 / 12-03): a borderless full screen
+        // window at a 9:16 resolution, letterboxed by Unity (black bars left and
+        // right). Not the native resolution: at the monitor's own landscape size
+        // the layout was stretched and broke. PortraitWindow sets the 9:16 size as
+        // tall as the display at start (810x1440 on a 3440x1440 monitor); 540x960
+        // is only the very first frame's. No Alt+Enter, no resizing.
         public static void ApplyWindowSettings()
         {
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.defaultIsNativeResolution = false;
             PlayerSettings.defaultScreenWidth = 540;
             PlayerSettings.defaultScreenHeight = 960;
             PlayerSettings.resizableWindow = false;
             PlayerSettings.allowFullscreenSwitch = false;
+            // Direct3D 11 only (2026-12-03): on Direct3D 12 the letterboxed full
+            // screen window (a resolution other than the display's) came out much
+            // darker, the mid tones of the whole frame dropped like a lost sRGB
+            // conversion; Direct3D 11 shows it as in the editor and the window.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
+                new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
         }
     }
 }

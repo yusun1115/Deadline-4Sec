@@ -331,7 +331,7 @@
 
 - **랭킹 등록 건너뛰기**: 전시 닉네임 입력 카드(높이 640 → 700)의 REGISTER 아래에 작은 "랭킹 등록 건너뛰기" 버튼(`SkipRegistrationButton`, 340x58). 누르면 기록 없이 랭킹 화면으로(아래 줄 "이번 점수 N · 랭킹 미등록"), RETRY 후 다음 결과에서 이름을 다시 물음, FINISH는 그대로. `ExhibitionUI.SkipRegistration`.
 - **적 측면 공격 살짝 늦게**: 지상 적(`Enemy.prefab`)의 좌·우 `SideAttackZone` 앞쪽 끝을 적 중심 -1.5m → -0.75m(뒤쪽 +1.5m 그대로, 콜라이더 center z 0.375 / size z 2.25). 옆 레인을 지날 때 0.75m(12m/s 기준 약 0.06초) 늦게 공격하고, 레인 공격의 처치 가능 구간도 같은 만큼 늦게까지 열림(`TryGetKillWindow`가 이 범위로 계산). 더 조절하려면 이 두 콜라이더의 center z/size z.
-- **Windows 창 세로 고정**: `WindowsBuild.ApplyWindowSettings`가 창 모드 540x960, 크기 조절·최대화 끔(`resizableWindow`), Alt+Enter 전체화면 전환 끔(`allowFullscreenSwitch`). 실행 중 `PortraitWindow`(스탠드얼론 빌드에만)가 0.5초마다 확인해, 전체화면이거나 9:16이 아닌 창(예전 빌드에서 전체화면으로 끈 기록이 레지스트리에 남은 경우 등)을 바탕화면 높이 88% 안의 9:16 창으로 되돌림.
+- **Windows 화면 세로 9:16, 화면 높이 꽉 채움 (12-01 → 12-03)**: 전시 PC(3440x1440)에서 540x960 창이 너무 작아서, 테두리 없는 전체화면 창(FullScreenWindow)을 화면 높이에 맞춘 9:16 해상도로 띄움(3440x1440 → 810x1440, 1920x1080 → 608x1080). Unity가 화면과 비율이 다른 전체화면 창은 늘리지 않고 양옆에 검은 여백을 넣음(레터박스), 높이가 같으면 1:1. `WindowsBuild.ApplyWindowSettings`(FullScreenWindow, 네이티브 해상도 아님, 크기 조절·Alt+Enter 끔) + `PortraitWindow`(빌드에서만, 0.5초마다 다른 모드·비율·작은 크기면 되돌림, 바꿀 때 Player.log에 "PortraitWindow:" 기록). 개발용으로 `-windowed` 인자로 실행하면 9:16 창. 1920x1080 모니터에서 빌드 실행·캡처로 확인. **그래픽 API는 Direct3D 11 고정**: Direct3D 12에서는 이 레터박스 전체화면이 화면 전체의 중간 밝기가 떨어져(sRGB 변환이 빠진 것처럼) 훨씬 어둡게 나옴(RTX 4050, 창 모드·D3D11은 정상). `ApplyWindowSettings`에서 설정.
 - 테스트: `ExhibitionResultFlowAcceptanceTests.TheRegistrationCanBeSkipped`, `PlaytestTuningAcceptanceTests`.
 
 ## Area / Biome (2026-11-06, AreaBiome,Pacing.md)
