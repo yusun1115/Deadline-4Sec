@@ -28,6 +28,11 @@ namespace Deadline4Sec.AcceptanceTests
             public int Target, Actual;
             public bool OnDeck, Transition, Special;
             public float First, Last, Length, LongestInside;
+            // Early game (2026-12-13): the beginner phase of the pick and when the runner gets there.
+            public string Phase;
+            public float Arrival;
+            public int AirEnemies, Obstacles;
+            public bool Trains;
             public override string ToString() => $"{Area} {Block} target={Target} actual={Actual} {Name}";
         }
 
@@ -78,6 +83,11 @@ namespace Deadline4Sec.AcceptanceTests
                     Last = (float)range[1],
                     Length = (float)Read(next, "PatternLength"),
                     LongestInside = longestInside,
+                    Phase = Read(spawner, "LastChoicePhase").ToString(),
+                    Arrival = (float)Read(spawner, "LastChoiceArrivalTime"),
+                    AirEnemies = next.GetComponentsInChildren(T("Enemy"), true).Count(e => Read(e, "Type").ToString() == "Air"),
+                    Obstacles = next.GetComponentsInChildren(T("Obstacle"), true).Length,
+                    Trains = next.GetComponentsInChildren(T("Obstacle"), true).Any(o => Read(o, "Type").ToString() == "RampTrain"),
                 });
                 spawn.Invoke(spawner, new object[] { next });
             }
@@ -335,6 +345,94 @@ namespace Deadline4Sec.AcceptanceTests
             Component spawner = CreateSeededSpawner(5);
             foreach (Step step in Build(spawner, 7))
                 Assert.LessOrEqual(step.Actual, 3, "Nothing hard before the run has started: " + step);
+            yield return new ExitPlayMode();
+        }
+
+        // Early Game Difficulty Rework (2026-12-13): the first seconds of a run
+        // teach one thing at a time (phase A), then simple combinations (B), then
+        // the usual pacing from a moderate block; no special section or area
+        // change before it, and the resets closer together.
+        [UnityTest]
+        public IEnumerator TheBeginnerPhaseTeachesOneThingAtATime()
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            yield return new EnterPlayMode();
+            yield return null;
+            Component run = Get("RunManager");
+            foreach (int seed in new[] { 12345, 1, 5, 2024, 31337 })
+            {
+                run.GetType().GetProperty("CurrentRunTime").SetValue(run, 0f);
+                Component spawner = CreateSeededSpawner(seed);
+                List<Step> steps = Build(spawner, 20);
+                string all = $"seed {seed}\n" + string.Join("\n", steps.Select(s => $"{s.Arrival:F1}s {s.Phase} {s}"));
+                Debug.Log("BeginnerTrace " + all);
+                float gapSeconds = (float)Read(spawner, "BeginnerMaxOpportunityGapSeconds");
+                float bEnds = (float)Read(spawner, "BeginnerPhaseBEndsAtSeconds");
+                List<Step> a = steps.Where(s => s.Phase == "A").ToList();
+                List<Step> b = steps.Where(s => s.Phase == "B").ToList();
+                Assert.GreaterOrEqual(a.Count, 5, "Phase A fills the first seconds.\n" + all);
+                Assert.GreaterOrEqual(b.Count, 3, "Then phase B.\n" + all);
+                Assert.IsTrue(steps.Any(s => s.Phase == "None"), "Then the usual course.\n" + all);
+                Assert.AreEqual(0, (int)Read(spawner, "BeginnerFallbackPicks"), "The beginner rules always found a pattern.\n" + all);
+
+                // A: light, on the ground, one thing at a time; enemy and obstacle beats take turns.
+                Assert.AreEqual("GroundCombat", a[0].Category, "An enemy beat first.\n" + all);
+                for (int i = 0; i < a.Count; i++)
+                {
+                    Step s = a[i];
+                    Assert.LessOrEqual(s.Actual, 2, "A: intensity 1-2. " + s + "\n" + all);
+                    Assert.That(s.Category, Is.EqualTo("GroundCombat").Or.EqualTo("Obstacle"), "A: enemies or obstacles. " + s);
+                    Assert.AreEqual(0, s.AirEnemies, "A: nothing in the air. " + s);
+                    Assert.IsFalse(s.Trains, "A: no trains. " + s);
+                    Assert.LessOrEqual(s.Obstacles, 2, "A: at most a couple of obstacles. " + s);
+                    if (i > 0)
+                        Assert.AreNotEqual(a[i - 1].Category == "Obstacle", s.Category == "Obstacle", "A: enemy and obstacle beats take turns.\n" + all);
+                }
+                Step firstObstacle = a.First(s => s.Category == "Obstacle");
+                Assert.AreEqual(1, firstObstacle.Obstacles, "The first obstacle beat is a single one.\n" + all);
+
+                // B: up to 3, simple trains only.
+                foreach (Step s in b)
+                {
+                    Assert.LessOrEqual(s.Actual, 3, "B: intensity up to 3. " + s + "\n" + all);
+                    if (s.Trains || s.Category == "Train")
+                        Assert.LessOrEqual(s.Actual, 2, "B: simple trains only. " + s);
+                }
+                foreach (Step s in a.Concat(b))
+                {
+                    Assert.IsFalse(s.Special || s.OnDeck || s.Transition, "No special section or area change yet. " + s + "\n" + all);
+                    Assert.Less(s.Arrival, bEnds);
+                }
+                Step firstTransition = steps.FirstOrDefault(s => s.Transition);
+                if (firstTransition != null)
+                    Assert.GreaterOrEqual(firstTransition.Arrival, bEnds, "The first area lasts the beginner phase.\n" + all);
+
+                // Then the usual curve, from Flow (2 3 3 2), the next area's too.
+                Step firstNormal = steps.First(s => s.Phase == "None" && !s.Transition);
+                Assert.AreEqual("Flow", firstNormal.Block, "The curve goes on from a moderate block.\n" + all);
+                Assert.LessOrEqual(firstNormal.Target, 3);
+
+                // Resets closer together: no wait longer than the beginner gap.
+                float speed = (float)Read(run, "BaseForwardSpeed");
+                for (int i = 0; i < steps.Count && steps[i].Phase != "None"; i++)
+                {
+                    float wait = i > 0 ? (steps[i - 1].Length - steps[i - 1].Last + steps[i].First) / speed : 0f;
+                    Assert.LessOrEqual(wait, gapSeconds + 0.01f, $"Beginner gap before {steps[i]}\n{all}");
+                    Assert.LessOrEqual(steps[i].LongestInside / speed, gapSeconds + 0.01f, $"Beginner gap inside {steps[i]}\n{all}");
+                }
+
+                // The early death report names the cause, the pattern and the phase.
+                Component first = spawner.GetComponentsInChildren(T("CoursePattern")).First(p => p.GetComponentInChildren(T("Obstacle")) != null);
+                Collider block = first.GetComponentInChildren(T("Obstacle")).GetComponent<Collider>();
+                Type reason = T("GameTimer").GetNestedType("DeathReason");
+                spawner.GetType().GetMethod("ReportDeath").Invoke(spawner, new object[] { Enum.Parse(reason, "Collision"), block });
+                string report = (string)Read(spawner, "LastEarlyDeath");
+                StringAssert.Contains(first.name, report);
+                StringAssert.Contains(Read(first.GetComponentInChildren(T("Obstacle")), "Type").ToString(), report);
+                StringAssert.Contains("Phase: A", report);
+                UnityEngine.Object.Destroy(spawner.gameObject);
+                yield return null;
+            }
             yield return new ExitPlayMode();
         }
     }

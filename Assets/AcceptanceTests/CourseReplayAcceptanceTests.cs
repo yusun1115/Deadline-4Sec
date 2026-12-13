@@ -80,6 +80,10 @@ namespace Deadline4Sec.AcceptanceTests
             float lastRewardTime = 0f;
             int rewardCount = 0;
             float maximumRewardGap = 0f;
+            // Early game (2026-12-13): the beginner phase, judged when a pattern is
+            // entered (the spawner judges by its estimated arrival: 1.5 s of slack).
+            float beginnerRewardGap = 0f;
+            int strongAfterBeginner = 0;
             string previousPattern = null;
             string previousCategory = null;
             int categoryStreak = 0;
@@ -118,12 +122,29 @@ namespace Deadline4Sec.AcceptanceTests
                             "Medium entered before the actual run-time unlock.");
                         Assert.IsFalse(difficulty == "Hard" && time < 45f,
                             "Hard entered before the actual run-time unlock.");
+                        int intensity = (int)Read(pattern, "Intensity");
+                        bool special = (bool)Read(pattern, "IsWallRun") || (bool)Read(pattern, "IsAirRouteEntry") ||
+                            Read(pattern, "EntryState").ToString() == "Upper" || (bool)Read(pattern, "IsAreaTransition");
+                        if (time < 28.5f)
+                        {
+                            Assert.IsFalse(special, $"No special section or area change in the beginner phase: {pattern.name} at {time:F1}s.");
+                            Assert.LessOrEqual(intensity, 3, $"Beginner phase: {pattern.name} at {time:F1}s.");
+                        }
+                        if (time < 13.5f)
+                        {
+                            Assert.LessOrEqual(intensity, 2, $"Beginner phase A: {pattern.name} at {time:F1}s.");
+                            Assert.That(category, Is.EqualTo("GroundCombat").Or.EqualTo("Obstacle"), $"Beginner phase A: {pattern.name}.");
+                        }
+                        if (time >= 30f && intensity >= 4)
+                            strongAfterBeginner++;
                     }
                     int score = (int)Read(run, "CurrentScore");
                     if (score > previousScore)
                     {
                         trace.AppendLine($"REWARD t={time:F2} z={z:F2} score={score} gap={time-lastRewardTime:F2}");
                         maximumRewardGap = Mathf.Max(maximumRewardGap, time - lastRewardTime);
+                        if (time <= 30f)
+                            beginnerRewardGap = Mathf.Max(beginnerRewardGap, time - lastRewardTime);
                         Assert.LessOrEqual(time - lastRewardTime, 4f);
                         lastRewardTime = time;
                         previousScore = score;
@@ -168,6 +189,10 @@ namespace Deadline4Sec.AcceptanceTests
                 if (firstWall != null)
                     Assert.IsTrue(sawWallGuide, "The first wall run showed the swipe guide.");
                 trace.AppendLine($"ASSIST guided={Read(assist, "GuidedCount")} wallGuide={sawWallGuide}");
+                trace.AppendLine($"BEGINNER maximumRewardGap(0-30s)={beginnerRewardGap.ToString("F2", CultureInfo.InvariantCulture)} strongAfter30s={strongAfterBeginner}");
+                Assert.LessOrEqual(beginnerRewardGap, 3.5f, "Resets come often in the beginner phase.");
+                if (duration >= 120f)
+                    Assert.Greater(strongAfterBeginner, 0, "After the beginner phase the course gets hard again.");
                 trace.AppendLine($"FINISH time={Read(run, "CurrentRunTime")} score={Read(run, "CurrentScore")} distance={Read(run, "Distance")} rewards={rewardCount} maximumRewardGap={maximumRewardGap.ToString("F2", CultureInfo.InvariantCulture)}");
             }
             finally

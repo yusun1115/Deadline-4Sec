@@ -66,6 +66,34 @@ namespace Deadline4Sec
         [Tooltip("A signature section waits for a beat of the curve at least this strong.")]
         [SerializeField, Range(1, 5)] private int specialFromTargetIntensity = 3;
 
+        // Early Game Difficulty Rework (2026-12-13): play tests lost half the new
+        // players in the first seconds, before they knew the rules. The start of
+        // every run (a retry too) on the area course is a beginner phase, judged
+        // by when the runner reaches a pattern:
+        //   A  one thing at a time: light enemy beats and single obstacles taking
+        //      turns (lane blockers single → centre → double), nothing in the air,
+        //   B  intensity up to 3: simple combinations, simple trains, air enemies,
+        //   then the usual pacing, from a moderate block.
+        // Both: no special sections, no area change, resets closer together.
+        [Header("Beginner phase (first seconds of every run)")]
+        [SerializeField] private bool beginnerPhaseEnabled = true;
+        [SerializeField, Min(0f)] private float beginnerPhaseAEndsAtSeconds = 15f;
+        [SerializeField, Min(0f)] private float beginnerPhaseBEndsAtSeconds = 30f;
+        [SerializeField, Range(1, 5)] private int beginnerPhaseAMaxIntensity = 2;
+        [Tooltip("Phase A: at most this many obstacles in one pattern (one action at a time).")]
+        [SerializeField, Min(0)] private int beginnerPhaseAMaxObstacles = 2;
+        [SerializeField, Range(1, 5)] private int beginnerPhaseBMaxIntensity = 3;
+        [Tooltip("Phase B: trains only up to this intensity (ramp → train → ground).")]
+        [SerializeField, Range(1, 5)] private int beginnerPhaseBMaxTrainIntensity = 2;
+        [Tooltip("Beginner phase: the longest wait between timer resets the course may leave (the rest of the run: maxOpportunityGapSeconds).")]
+        [SerializeField, Range(0.5f, 4f)] private float beginnerMaxOpportunityGapSeconds = 2.75f;
+        [Tooltip("The pacing block the course continues with once the beginner phase is over (empty or missing: the area's first).")]
+        [SerializeField] private string pacingBlockAfterBeginner = "Flow";
+        [Tooltip("Patterns kept out of the beginner phase by hand (readability).")]
+        [SerializeField] private CoursePattern[] beginnerExcludedPatterns;
+        [Tooltip("Deaths before this run time are logged: time, cause, pattern, speed, intensity, phase.")]
+        [SerializeField, Min(0f)] private float earlyDeathLogSeconds = 30f;
+
         // Obstacle Pattern Rework (2026-11-21): a pattern-by-pattern play check,
         // and a log of joins that leave too little room to read the next threat.
         [Header("Debug (leave empty in builds)")]
@@ -116,6 +144,32 @@ namespace Deadline4Sec
         private Material floorOverride;
         private PacingDirector pacing;
         private readonly List<CoursePattern> recentPatterns = new List<CoursePattern>();
+
+        public enum BeginnerPhase { A, B, None }
+        private readonly HashSet<CoursePattern> usedThisRun = new HashSet<CoursePattern>();
+        private readonly Dictionary<CoursePattern, PatternMakeup> makeups = new Dictionary<CoursePattern, PatternMakeup>();
+        private int beginnerPhaseBStep;
+        private bool beginnerHandedOver;
+        // The first area often ends right at the end of the beginner phase: the
+        // next area's curve starts from the moderate block too.
+        private bool startAfterBeginnerPending;
+        // For tests and the debug log: the phase and arrival time of the last pick,
+        // picks where the beginner rules found nothing and were let go, and the
+        // last early death report.
+        public BeginnerPhase LastChoicePhase { get; private set; } = BeginnerPhase.None;
+        public float LastChoiceArrivalTime { get; private set; }
+        public int BeginnerPicks { get; private set; }
+        public int BeginnerFallbackPicks { get; private set; }
+        public string LastEarlyDeath { get; private set; }
+        public float BeginnerMaxOpportunityGapSeconds => beginnerMaxOpportunityGapSeconds;
+        public float BeginnerPhaseBEndsAtSeconds => beginnerPhaseBEndsAtSeconds;
+
+        // What a pattern holds, counted once per prefab.
+        private struct PatternMakeup
+        {
+            public int Obstacles, AirEnemies;
+            public bool Trains;
+        }
 
         private bool AreasActive => areas != null && areaCatalog != null && areaCatalog.IsUsable;
         // Picks where nothing met the tier / category / recent rules and they
@@ -252,17 +306,35 @@ namespace Deadline4Sec
             if (debugRepeatPattern != null)
                 return debugRepeatPattern;
 
+            // The production course only (areas): a course from a fixed pattern list
+            // (tests, graybox scenes) keeps its own rules.
+            BeginnerPhase phase = AreasActive ? PhaseAt(arrivalTime) : BeginnerPhase.None;
+            LastChoicePhase = phase;
+            LastChoiceArrivalTime = arrivalTime;
+            // The beginner phase is over: the curve goes on from a moderate block.
+            if (phase == BeginnerPhase.None && BeginnerPicks > 0 && !beginnerHandedOver)
+            {
+                beginnerHandedOver = true;
+                startAfterBeginnerPending = true;
+                if (AreasActive)
+                    pacing.StartWith(pacingBlockAfterBeginner);
+            }
+
             // On the deck: only upper runs or the return, whatever the tier.
             if (previousPrefab != null && previousPrefab.ExitState == CoursePattern.TravelState.Upper)
                 return ChooseUpperPattern();
 
-            if (AreasActive && areas.TransitionDue)
+            // The first area lasts at least the beginner phase.
+            if (AreasActive && areas.TransitionDue && phase == BeginnerPhase.None)
             {
                 CoursePattern transition = areas.TransitionPattern;
                 bool connects = previousPrefab == null || StatesConnect(previousPrefab.ExitState, transition.EntryState);
                 if (transition != previousPrefab && connects && OpportunityGapIsSafe(transition))
                     return transition;
             }
+
+            if (phase != BeginnerPhase.None)
+                return ChooseBeginnerPattern(phase, minimumDifficulty, maximumDifficulty, arrivalTime);
 
             CollectCandidates(minimumDifficulty, maximumDifficulty, true);
             bool specialAllowed = patternsSinceSpecial >= minNormalPatternsBetweenSpecial &&
@@ -318,6 +390,119 @@ namespace Deadline4Sec
 
         private bool PacingAllows(CoursePattern prefab) => !AreasActive || pacing.Allows(prefab.Intensity);
 
+        // ---------- beginner phase ----------
+
+        public BeginnerPhase PhaseAt(float runTime)
+        {
+            if (!beginnerPhaseEnabled)
+                return BeginnerPhase.None;
+            if (runTime < beginnerPhaseAEndsAtSeconds)
+                return BeginnerPhase.A;
+            return runTime < Mathf.Max(beginnerPhaseAEndsAtSeconds, beginnerPhaseBEndsAtSeconds)
+                ? BeginnerPhase.B : BeginnerPhase.None;
+        }
+
+        private PatternMakeup MakeupOf(CoursePattern prefab)
+        {
+            if (makeups.TryGetValue(prefab, out PatternMakeup makeup))
+                return makeup;
+            foreach (Obstacle obstacle in prefab.GetComponentsInChildren<Obstacle>(true))
+            {
+                makeup.Obstacles++;
+                makeup.Trains |= obstacle.Type == Obstacle.ObstacleType.RampTrain;
+            }
+            foreach (Enemy enemy in prefab.GetComponentsInChildren<Enemy>(true))
+                if (enemy.Type == Enemy.EnemyType.Air)
+                    makeup.AirEnemies++;
+            makeups[prefab] = makeup;
+            return makeup;
+        }
+
+        // What each phase lets in. A: an enemy beat or an obstacle beat on the
+        // ground, light, at most a couple of obstacles, no trains, nothing in the
+        // air. B: up to intensity 3, trains only the simple ones. Neither: special
+        // sections, the deck, the tunnel, or a pattern kept out by hand.
+        public bool BeginnerAllows(CoursePattern prefab, BeginnerPhase phase)
+        {
+            if (phase == BeginnerPhase.None)
+                return true;
+            if (prefab.IsWallRun || prefab.IsAirRouteEntry || prefab.IsAreaTransition ||
+                prefab.EntryState == CoursePattern.TravelState.Upper ||
+                prefab.ExitState == CoursePattern.TravelState.Upper)
+                return false;
+            if (beginnerExcludedPatterns != null && Array.IndexOf(beginnerExcludedPatterns, prefab) >= 0)
+                return false;
+            PatternMakeup makeup = MakeupOf(prefab);
+            if (phase == BeginnerPhase.A)
+                return prefab.Intensity <= beginnerPhaseAMaxIntensity &&
+                    (prefab.Category == CoursePattern.PatternCategory.GroundCombat ||
+                     prefab.Category == CoursePattern.PatternCategory.Obstacle) &&
+                    prefab.ExitState == CoursePattern.TravelState.Ground &&
+                    makeup.AirEnemies == 0 && !makeup.Trains && makeup.Obstacles <= beginnerPhaseAMaxObstacles;
+            if (prefab.Intensity > beginnerPhaseBMaxIntensity)
+                return false;
+            return !(prefab.Category == CoursePattern.PatternCategory.Train || makeup.Trains) ||
+                prefab.Intensity <= beginnerPhaseBMaxTrainIntensity;
+        }
+
+        private CoursePattern ChooseBeginnerPattern(BeginnerPhase phase, int minimumDifficulty, int maximumDifficulty,
+            float arrivalTime)
+        {
+            BeginnerPicks++;
+            float gap = Mathf.Min(beginnerMaxOpportunityGapSeconds, maxOpportunityGapSeconds);
+            CollectCandidatesFor(minimumDifficulty, maximumDifficulty, true, phase, gap, arrivalTime);
+            // Nothing fits the tighter reset spacing here: the usual spacing, still
+            // the beginner rules; then, as anywhere, the tier and category rules go.
+            if (candidates.Count == 0)
+                CollectCandidatesFor(minimumDifficulty, maximumDifficulty, true, phase, maxOpportunityGapSeconds, arrivalTime);
+            if (candidates.Count == 0)
+                CollectCandidatesFor(0, 2, false, phase, maxOpportunityGapSeconds, arrivalTime);
+            if (candidates.Count == 0)
+            {
+                BeginnerFallbackPicks++;
+                Debug.LogWarning($"Beginner phase {phase}: no pattern fits its rules at {arrivalTime:F1}s; taking any.");
+                CollectCandidates(0, 2, false);
+                candidates.RemoveAll(p => p.IsAirRouteEntry || p.IsWallRun);
+            }
+            if (candidates.Count == 0)
+                return null;
+            List<CoursePattern> pick = new List<CoursePattern>(candidates);
+            // Not seen yet this run first: every beat shows something new.
+            if (phase == BeginnerPhase.A)
+            {
+                // Taking turns: an enemy beat (the first one too), then an obstacle beat.
+                bool obstacleTurn = previousPrefab != null &&
+                    previousPrefab.Category != CoursePattern.PatternCategory.Obstacle;
+                List<CoursePattern> turn = pick.FindAll(p => (p.Category == CoursePattern.PatternCategory.Obstacle) == obstacleTurn);
+                if (turn.Count > 0)
+                    pick = turn;
+                List<CoursePattern> freshTurn = pick.FindAll(p => !usedThisRun.Contains(p));
+                if (freshTurn.Count > 0)
+                    pick = freshTurn;
+                if (obstacleTurn)
+                {
+                    // The simplest obstacle beat first: one blocker, then more.
+                    int simplest = int.MaxValue;
+                    foreach (CoursePattern p in pick)
+                        simplest = Mathf.Min(simplest, MakeupOf(p).Obstacles * 10 + p.Intensity);
+                    pick.RemoveAll(p => MakeupOf(p).Obstacles * 10 + p.Intensity != simplest);
+                }
+            }
+            else
+            {
+                List<CoursePattern> fresh = pick.FindAll(p => !usedThisRun.Contains(p));
+                if (fresh.Count > 0)
+                    pick = fresh;
+                // Light and fuller beats taking turns, 2 and 3.
+                int target = beginnerPhaseBStep++ % 2 == 0 ? 2 : 3;
+                int closest = int.MaxValue;
+                foreach (CoursePattern p in pick)
+                    closest = Mathf.Min(closest, Mathf.Abs(p.Intensity - target));
+                pick.RemoveAll(p => Mathf.Abs(p.Intensity - target) != closest);
+            }
+            return pick[random.Next(pick.Count)];
+        }
+
         // Exact intensity first, then the nearest ones. Hard patterns stay out after
         // a hard stretch, unless nothing else fits here.
         private CoursePattern PickClosestToTarget()
@@ -370,7 +555,11 @@ namespace Deadline4Sec
             routeRandom.Next(groundPatternsBetweenAirRoutesMin, Mathf.Max(groundPatternsBetweenAirRoutesMin, groundPatternsBetweenAirRoutesMax) + 1);
 
         private void CollectCandidates(int minimumDifficulty, int maximumDifficulty,
-            bool avoidCategoryStreak)
+            bool avoidCategoryStreak) =>
+            CollectCandidatesFor(minimumDifficulty, maximumDifficulty, avoidCategoryStreak, BeginnerPhase.None, -1f, -1f);
+
+        private void CollectCandidatesFor(int minimumDifficulty, int maximumDifficulty,
+            bool avoidCategoryStreak, BeginnerPhase phase, float gapSeconds, float arrivalTime)
         {
             candidates.Clear();
             if (Pool == null)
@@ -379,6 +568,8 @@ namespace Deadline4Sec
             foreach (CoursePattern prefab in Pool)
             {
                 if (prefab == null || prefab == previousPrefab || prefab.PatternLength <= 0f)
+                    continue;
+                if (!BeginnerAllows(prefab, phase))
                     continue;
                 // Upper patterns only follow the deck (the first pattern included).
                 if (prefab.EntryState == CoursePattern.TravelState.Upper)
@@ -393,19 +584,24 @@ namespace Deadline4Sec
                     continue;
                 if (avoidCategoryStreak && recentPatterns.Contains(prefab))
                     continue;
-                if (!OpportunityGapIsSafe(prefab))
+                if (!OpportunityGapIsSafe(prefab, gapSeconds, arrivalTime))
                     continue;
                 candidates.Add(prefab);
             }
         }
 
-        private bool OpportunityGapIsSafe(CoursePattern next)
+        // gapSeconds: the longest wait for a reset allowed here (default: the
+        // run's). With an arrival time, the distance it allows is at the speed of
+        // that moment (the beginner phase climbs more slowly).
+        private bool OpportunityGapIsSafe(CoursePattern next, float gapSeconds = -1f, float arrivalTime = -1f)
         {
             next.CollectOpportunityPositions(opportunityPositions);
             if (opportunityPositions.Count == 0)
                 return false;
             float speed = runManager != null ? Mathf.Max(runManager.BaseForwardSpeed, runManager.CurrentForwardSpeed) : 10.2f;
-            float maximumGap = maxOpportunityGapSeconds * speed;
+            if (runManager != null && arrivalTime >= 0f)
+                speed = Mathf.Min(speed, runManager.ForwardSpeedAt(arrivalTime));
+            float maximumGap = (gapSeconds > 0f ? gapSeconds : maxOpportunityGapSeconds) * speed;
             if (previousPrefab != null)
             {
                 if (!previousPrefab.TryGetOpportunityRange(out _, out float previousLast) ||
@@ -473,15 +669,22 @@ namespace Deadline4Sec
                 categoryStreak = 1;
             previousCategory = prefab.Category;
             previousPrefab = prefab;
+            usedThisRun.Add(prefab);
+            bool beginner = LastChoicePhase != BeginnerPhase.None;
             if (AreasActive)
             {
                 recentPatterns.Add(prefab);
                 if (recentPatterns.Count > recentPatternMemory)
                     recentPatterns.RemoveAt(0);
                 if (areaCatalog.showPatternDebugLogs)
-                    Debug.Log($"Area: {areas.SpawnArea.areaId} | Pacing Block: {pacing.BlockName} | Target Intensity: {pacing.TargetIntensity} | " +
-                        $"Selected Pattern: {prefab.name} | Actual Intensity: {prefab.Intensity}");
-                pacing.Record(prefab.Intensity, !prefab.IsAreaTransition && prefab.EntryState != CoursePattern.TravelState.Upper);
+                    Debug.Log(beginner
+                        ? $"Area: {areas.SpawnArea.areaId} | Beginner Phase {LastChoicePhase} (arrives {LastChoiceArrivalTime:F1}s) | " +
+                          $"Selected Pattern: {prefab.name} | Actual Intensity: {prefab.Intensity}"
+                        : $"Area: {areas.SpawnArea.areaId} | Pacing Block: {pacing.BlockName} | Target Intensity: {pacing.TargetIntensity} | " +
+                          $"Selected Pattern: {prefab.name} | Actual Intensity: {prefab.Intensity}");
+                // The beginner phase doesn't use up the curve: it starts after it.
+                pacing.Record(prefab.Intensity, !beginner && !prefab.IsAreaTransition &&
+                    prefab.EntryState != CoursePattern.TravelState.Upper);
             }
             if (prefab.IsAirRouteEntry)
             {
@@ -513,13 +716,60 @@ namespace Deadline4Sec
                 {
                     areas.NotifyTransitionSpawned(instance);
                     pacing.UseBlocks(areas.SpawnArea.pacingBlocks);
+                    if (startAfterBeginnerPending)
+                        pacing.StartWith(pacingBlockAfterBeginner);
                 }
                 else if (prefab.EntryState != CoursePattern.TravelState.Upper)
                     areas.NotifyPatternSpawned(prefab);
+                if (!beginner && !prefab.IsAreaTransition)
+                    startAfterBeginnerPending = false;
             }
 
             if (showDebugLogs)
                 Debug.Log("Spawn Pattern: " + prefab.name + " | " + prefab.Difficulty);
+        }
+
+        // ---------- early death report (debug) ----------
+
+        // The spawned pattern the runner is in at z.
+        public CoursePattern PatternAt(float z)
+        {
+            foreach (SpawnedPattern spawned in activePatterns)
+                if (spawned.Instance != null && z >= spawned.Instance.transform.position.z && z < spawned.EndZ)
+                    return spawned.Instance;
+            return null;
+        }
+
+        // Called by GameTimer at a game over: a death early in the run is logged
+        // with what caused it, so the start of the course can be tuned.
+        public void ReportDeath(GameTimer.DeathReason reason, Collider source)
+        {
+            float time = runManager != null ? runManager.CurrentRunTime : 0f;
+            if (time > earlyDeathLogSeconds || player == null)
+                return;
+            CoursePattern pattern = source != null ? source.GetComponentInParent<CoursePattern>() : null;
+            if (pattern == null)
+                pattern = PatternAt(player.transform.position.z);
+            string cause = reason == GameTimer.DeathReason.TimerExpired ? "Timer 0"
+                : reason == GameTimer.DeathReason.Fall ? "Fall" : DescribeHit(source);
+            float speed = runManager != null ? runManager.CurrentForwardSpeed : 0f;
+            LastEarlyDeath = $"Early death {time:F1}s | Cause: {cause} | Pattern: {(pattern != null ? pattern.name : "(runway)")} | " +
+                $"Speed: {speed:F1} | Intensity: {(pattern != null ? pattern.Intensity.ToString() : "-")} | Phase: {PhaseAt(time)}";
+            Debug.Log(LastEarlyDeath);
+        }
+
+        private static string DescribeHit(Collider source)
+        {
+            if (source == null)
+                return "Collision";
+            Obstacle obstacle = source.GetComponentInParent<Obstacle>();
+            if (obstacle != null)
+                return obstacle.Type.ToString();
+            EnemyAttackZone zone = source.GetComponent<EnemyAttackZone>();
+            if (zone != null)
+                return "Enemy " + zone.Type;
+            Enemy enemy = source.GetComponentInParent<Enemy>();
+            return enemy != null ? "Enemy " + enemy.Type : source.name;
         }
 
         // Pattern by itself is fine, the join is not: the last threat of one and

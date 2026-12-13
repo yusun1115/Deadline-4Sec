@@ -22,8 +22,23 @@ namespace Deadline4Sec
         // number turns this colour while it waits.
         [SerializeField] private Color wallPausedTimeColor = new Color(0.72f, 0.62f, 1f);
 
+        // Early Game Difficulty Rework (2026-12-13), optional and OFF: the first
+        // seconds of a run refill the timer a little higher, easing back to 4.00
+        // (4.5 until 10 s, 4.25 until 20 s). Pattern, reset spacing and speed come
+        // first (PatternSpawner beginner phase); this is for if that isn't enough.
+        [Header("Beginner timer grace (optional, off)")]
+        [SerializeField] private bool beginnerTimerGraceEnabled;
+        [SerializeField, Min(0f)] private float graceFirstUntilSeconds = 10f;
+        [SerializeField, Min(0f)] private float graceFirstMaximum = 4.5f;
+        [SerializeField, Min(0f)] private float graceSecondUntilSeconds = 20f;
+        [SerializeField, Min(0f)] private float graceSecondMaximum = 4.25f;
+
         public const float BaseDuration = 4f;
         private float remainingTime;
+        private bool practiceRun;
+        private RunManager runManager;
+        // What killed the runner on contact (for the early death report).
+        private Collider lastFatalSource;
         private float maximumTime = BaseDuration;
         private bool isGameOver;
         private bool isRunning;
@@ -129,18 +144,39 @@ namespace Deadline4Sec
                 TriggerGameOver();
         }
 
-        public void BeginRun()
+        public void BeginRun() => StartRun(false);
+
+        private void StartRun(bool practice)
         {
             if (isGameOver || isRunning)
                 return;
 
+            practiceRun = practice;
             maximumTime = BaseDuration;
-            remainingTime = maximumTime;
+            remainingTime = Mathf.Max(maximumTime, GraceMaximum(0f));
             warningPlayed = false;
             isRunning = true;
             LastDeathReason = DeathReason.TimerExpired;
+            lastFatalSource = null;
             runStartedFrame = Time.frameCount;
             UpdateTimeText();
+        }
+
+        // The grace refill at this run time (BaseDuration when off, in practice,
+        // or past its seconds).
+        public float GraceMaximum(float runTime)
+        {
+            if (!beginnerTimerGraceEnabled || practiceRun)
+                return BaseDuration;
+            return runTime < graceFirstUntilSeconds ? Mathf.Max(BaseDuration, graceFirstMaximum)
+                : runTime < graceSecondUntilSeconds ? Mathf.Max(BaseDuration, graceSecondMaximum) : BaseDuration;
+        }
+
+        private float RunTime()
+        {
+            if (runManager == null)
+                runManager = FindFirstObjectByType<RunManager>();
+            return runManager != null ? runManager.CurrentRunTime : float.PositiveInfinity;
         }
 
         // Enemy kills and near misses reset only an active run.
@@ -150,7 +186,7 @@ namespace Deadline4Sec
                 return;
 
             float previous = remainingTime;
-            remainingTime = maximumTime;
+            remainingTime = beginnerTimerGraceEnabled ? Mathf.Max(maximumTime, GraceMaximum(RunTime())) : maximumTime;
             warningPlayed = false;
             UpdateTimeText();
             TimerReset?.Invoke(previous);
@@ -165,7 +201,7 @@ namespace Deadline4Sec
             isRunning = false;
             if (gameOverText != null)
                 gameOverText.gameObject.SetActive(false);
-            BeginRun();
+            StartRun(true);
         }
 
         public void SetTemporaryMaximum(float seconds, bool refill)
@@ -190,6 +226,7 @@ namespace Deadline4Sec
             isGameOver = false;
             isRunning = true;
             LastDeathReason = DeathReason.TimerExpired;
+            lastFatalSource = null;
             maximumTime = BaseDuration;
             remainingTime = BaseDuration;
             warningPlayed = false;
@@ -209,6 +246,7 @@ namespace Deadline4Sec
             if (inventory != null && inventory.AbsorbFatalContact(source))
                 return;
             LastDeathReason = DeathReason.Collision;
+            lastFatalSource = source;
             TriggerGameOver();
         }
 
@@ -239,6 +277,8 @@ namespace Deadline4Sec
                 gameOverText.text = "GAME OVER";
                 gameOverText.gameObject.SetActive(true);
             }
+            if (!practiceRun)
+                FindFirstObjectByType<PatternSpawner>()?.ReportDeath(LastDeathReason, lastFatalSource);
             if (gameFlow != null)
                 gameFlow.HandleGameOver();
         }

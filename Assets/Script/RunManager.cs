@@ -35,6 +35,12 @@ namespace Deadline4Sec
         [SerializeField, Min(0f)] private float baseForwardSpeed = 10.2f;
         [SerializeField, Min(0f)] private float maxForwardSpeed = 16f;
         [SerializeField, Min(0f)] private float speedIncreasePerSecond = 0.06f;
+        // Early Game Difficulty Rework (2026-12-13): over the beginner phase the
+        // speed climbs more slowly (the rise is weighted by a smoothstep of the
+        // time) and joins the usual line at its end, slope and all. Same start,
+        // same top speed. 0: the plain line from the start.
+        [Tooltip("Beginner phase: the speed rises more gently for this long, then follows the usual line (0: off).")]
+        [SerializeField, Min(0f)] private float beginnerSpeedEaseSeconds = 30f;
         // Revive (2026-11-14): instead of snapping back to the run's target
         // speed, it eases up from a slow start over this long.
         [SerializeField, Min(0.1f)] private float reviveSpeedRampSeconds = 1.3f;
@@ -64,6 +70,17 @@ namespace Deadline4Sec
         public float CurrentForwardSpeed { get; private set; }
         public float BaseForwardSpeed => baseForwardSpeed;
         public float MaxForwardSpeed => maxForwardSpeed;
+        public float BeginnerSpeedEaseSeconds => beginnerSpeedEaseSeconds;
+
+        // The run's forward speed at a run time (before power-ups and dash).
+        public float ForwardSpeedAt(float runTime)
+        {
+            float t = Mathf.Max(0f, runTime);
+            float rise = t * speedIncreasePerSecond;
+            if (beginnerSpeedEaseSeconds > 0f && t < beginnerSpeedEaseSeconds)
+                rise *= Mathf.SmoothStep(0f, 1f, t / beginnerSpeedEaseSeconds);
+            return Mathf.Min(maxForwardSpeed, baseForwardSpeed + rise);
+        }
         public int ScoreMultiplier => CurrentCombo >= quadrupleComboAt ? quadrupleMultiplier :
             CurrentCombo >= tripleComboAt ? tripleMultiplier :
             CurrentCombo >= doubleComboAt ? doubleMultiplier : 1;
@@ -112,8 +129,7 @@ namespace Deadline4Sec
                     CurrentCombo = 0;
             }
 
-            float targetSpeed = practice ? practiceSpeed : Mathf.Min(maxForwardSpeed,
-                baseForwardSpeed + CurrentRunTime * speedIncreasePerSecond) *
+            float targetSpeed = practice ? practiceSpeed : ForwardSpeedAt(CurrentRunTime) *
                 (powerUps != null ? powerUps.SpeedMultiplier : 1f) +
                 (inventory != null ? inventory.DashBonusSpeed : 0f);
             if (!practice && !float.IsNegativeInfinity(reviveRampStart))

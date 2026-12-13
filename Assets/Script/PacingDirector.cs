@@ -86,6 +86,24 @@ namespace Deadline4Sec
             signatureNext = true;
         }
 
+        // Beginner phase over (2026-12-13): the curve starts from this block of the
+        // area's (a moderate one), not its signature. No such block: as it was.
+        public bool StartWith(string blockName)
+        {
+            if (string.IsNullOrEmpty(blockName) || blocks == null)
+                return false;
+            foreach (PacingBlock candidate in blocks)
+            {
+                if (!IsUsable(candidate) || candidate.blockName != blockName)
+                    continue;
+                block = candidate;
+                step = 0;
+                signatureNext = false;
+                return true;
+            }
+            return false;
+        }
+
         // Never 5 → 5, and never more than a few hard patterns in a row, whatever
         // the blocks and the special sections add up to.
         public bool Allows(int intensity)

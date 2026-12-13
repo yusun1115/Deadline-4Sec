@@ -334,6 +334,20 @@
 - **Windows 화면 세로 9:16, 화면 높이 꽉 채움 (12-01 → 12-03)**: 전시 PC(3440x1440)에서 540x960 창이 너무 작아서, 테두리 없는 전체화면 창(FullScreenWindow)을 화면 높이에 맞춘 9:16 해상도로 띄움(3440x1440 → 810x1440, 1920x1080 → 608x1080). Unity가 화면과 비율이 다른 전체화면 창은 늘리지 않고 양옆에 검은 여백을 넣음(레터박스), 높이가 같으면 1:1. `WindowsBuild.ApplyWindowSettings`(FullScreenWindow, 네이티브 해상도 아님, 크기 조절·Alt+Enter 끔) + `PortraitWindow`(빌드에서만, 0.5초마다 다른 모드·비율·작은 크기면 되돌림, 바꿀 때 Player.log에 "PortraitWindow:" 기록). 개발용으로 `-windowed` 인자로 실행하면 9:16 창. 1920x1080 모니터에서 빌드 실행·캡처로 확인. **그래픽 API는 Direct3D 11 고정**: Direct3D 12에서는 이 레터박스 전체화면이 화면 전체의 중간 밝기가 떨어져(sRGB 변환이 빠진 것처럼) 훨씬 어둡게 나옴(RTX 4050, 창 모드·D3D11은 정상). `ApplyWindowSettings`에서 설정.
 - 테스트: `ExhibitionResultFlowAcceptanceTests.TheRegistrationCanBeSkipped`, `PlaytestTuningAcceptanceTests`.
 
+## 초반 난이도 재구성 / Beginner Phase (2026-12-13, Early Game Difficulty Rework.md)
+
+- **배경**: 전시 플레이 테스트에서 절반 정도가 규칙을 이해하기 전에 죽고 이탈. 전체 난이도는 그대로 두고 매 판(Retry 포함) 첫 30초를 배우면서 성공하는 구간으로.
+- **판정**: 패턴마다 러너가 도착할 예상 시각(`arrivalTime`)으로 Phase A(0~15초) / B(15~30초) / 일반. `PatternSpawner` "Beginner phase" 헤더에서 조절.
+- **Phase A**: 강도 ≤2, 카테고리 GroundCombat·Obstacle만, 출구 Ground, 공중 적·기차 없음, 장애물 ≤2개. 적 비트 → 장애물 비트 번갈아(첫 패턴은 적), 이번 판에 아직 안 나온 것 먼저, 장애물은 단순한 것부터(레인 블로커 단일 왼쪽 → 중앙 → 더블/점프·슬라이드).
+- **Phase B**: 강도 ≤3, 기차는 강도 ≤2(TrainCorridor, TrainRamp_Simple)만, 공중 적·스톰프·레인블로커+점프/적 같은 간단 조합 허용. 강도 2와 3 번갈아, 안 나온 것 먼저.
+- **둘 다**: 특수 구간(Wall Run·Air Route)·상단 데크·지역 전환 없음(첫 지역 Soul Railway가 30초까지 유지), 리셋 기회 최대 간격 2.75초(`beginnerMaxOpportunityGapSeconds`, 이후 3.5초). 규칙을 다 지키는 패턴이 없으면 간격 → 단계 제한 순으로 풀고, 그래도 없으면 경고 로그(`BeginnerFallbackPicks`).
+- **일반 페이싱 연결**: 초반 동안은 페이싱 곡선을 진행하지 않고, 끝나면 `pacingBlockAfterBeginner`(Flow 2-3-3-2)부터. 30초 직후 지역이 바뀌어도 새 지역의 Flow부터. Medium 20초·Hard 45초 해금은 그대로라 강도 5는 45초 이후.
+- **속도**: `RunManager.beginnerSpeedEaseSeconds`(30). 시작 속도(12)·증가율·최고 속도(16) 그대로, 첫 30초의 상승분에 smoothstep 가중(15초에 12.45, 원래 12.9) → 30초에 원래 곡선에 기울기까지 매끄럽게 합류.
+- **초반 사망 로그**: 30초(`earlyDeathLogSeconds`) 안에 죽으면 `Early death 8.4s | Cause: SlideObstacle | Pattern: Pattern_X | Speed: 12.4 | Intensity: 2 | Phase: A` 형식으로 Debug 로그(원인: 장애물 종류 / Enemy GroundFront·GroundSide·AirDown / Timer 0 / Fall).
+- **선택 기능**: `GameTimer` 초반 타이머 유예(0~10초 4.5, 10~20초 4.25, 이후 4.0) — 기본 OFF. 첫 실수 보호(Beginner Guard)는 구현하지 않음(문서 권고: 페이싱 조정 먼저).
+- **Deadline / Classic**: 같은 코스(패턴·속도 완화 공유). 리셋 간격 규칙은 Deadline에서만 의미가 있지만 같은 코스를 위해 둘 다 적용.
+- 테스트: `PacingAcceptanceTests.TheBeginnerPhaseTeachesOneThingAtATime`(시드 5개), `EarlyGameAcceptanceTests`(속도 곡선, 타이머 유예), `CourseReplayAcceptanceTests`(봇: 초반 규칙·리셋 간격, 180초 런에서 30초 이후 강도 4+ 복귀).
+
 ## Area / Biome (2026-11-06, AreaBiome,Pacing.md)
 
 - **현재 단계**: Phase 1~5 완료(Area 데이터, Soul Railway 등록, Transition, Broken Cathedral + Wall Run, Clockwork Abyss + Air Route). 순서는 철도 → 성당 → 심연 → 철도 순환. Phase 6~8(Intensity, Pacing Block, 후보 필터링)도 적용.
