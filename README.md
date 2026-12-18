@@ -117,12 +117,14 @@ Title ─▶ Ready ─▶ Playing ─▶ Dying ─┬─▶ RevivePrompt ─▶ 
 
 | 도구 | 사용한 곳 |
 | --- | --- |
-| ChatGPT | 기획 규칙·범위 정리와 기획서 초안. UI·컨셉 이미지 시안. 메인 아트(포스터·트레일러) 생성 후 직접 리터칭 |
-| Codex | C# 코드 작성·오류 분석 보조, 문서 초안, imagegen으로 UI 시안 |
+| ChatGPT | 기획 규칙·범위 정리와 기획서 초안. UI·컨셉 이미지와 UI 에셋 원안(아래). 메인 아트(포스터·트레일러) 생성 후 직접 리터칭 |
+| Codex | 1~6주차(~2026-10-12) C# 코드 작성·오류 분석 보조, 문서 초안, imagegen으로 UI 시안 |
 | OpenRouter (이미지 생성 모델) | 메뉴 아이콘 4개 생성(`Assets/Art/2D/Generated/UI/AI/`). 지금 게임에 쓰는 것은 설정 아이콘 `ai_icon_settings.png` 1개다. 뒤로 가기·업그레이드 아이콘은 직접 그린 `icon_back.png`, `icon_upgrade.png`로 바꿨고, 스킨 아이콘은 `ai_icon_skin.png` 파일에 직접 그린 그림을 덮어써서 파일 이름만 남았다 |
-| Claude Code (Unity MCP) | 2026-10-31 이후 C# 코드 작성·수정 보조(커밋 메시지에 `Co-Authored-By: Claude`로 표기), 트레일러 제작 도구, 제출 문서(이 README, 달성도 보고서) 초안 |
+| Claude Code (Unity MCP) | 7주차(2026-10-13~)부터 C# 코드 작성·수정과 Unity 에디터 작업 보조(2026-10-31 이후 커밋은 메시지에 `Co-Authored-By: Claude`로 표기), 트레일러 제작 도구, 제출 문서(이 README, 달성도 보고서) 초안 |
 | Tripo | 3D 모델 생성(`Assets/Art/3DModel/`). 폴리곤을 줄이고 재질·크기를 직접 조정 |
 | Suno | 배경 음악 2곡(`Assets/Sound/BGM/BGM_MainScreen.mp3`, `BGM_InGame.mp3`) |
+
+UI 에셋(재화·파워업·랭킹·업적·업그레이드 아이콘, 로딩 바, 일일 퀘스트·재화 상점 화면)은 AI(ChatGPT·Codex) 생성 결과물을 직접 리터칭하거나 처음부터 직접 그렸다.
 
 효과음은 Unity Asset Store의 FREE Casual Game SFX Pack, 폰트는 GFC Red Spirit·HiKR 하이커체 등 외부 에셋이다(생성형 AI 아님).
 

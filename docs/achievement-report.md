@@ -107,7 +107,7 @@
 | 기획서 항목 | 달성도 | 변경 사유 | 근거 |
 | --- | --- | --- | --- |
 | 기획: ChatGPT로 규칙·범위·문서 초안 | 달성 | | [game-design.md](design/game-design.md) 4장 |
-| 프로그래밍: Codex, Claude Code(Unity MCP)로 C#·FSM·PCG·UI 보조 | 달성 | 10/31 이후 커밋 25개를 Claude Code와 함께 작성했고, 커밋 메시지에 공동 작성자로 표기했다 | `git log --grep="Co-Authored-By: Claude"` |
+| 프로그래밍: Codex, Claude Code(Unity MCP)로 C#·FSM·PCG·UI 보조 | 달성 | Codex는 1~6주차, 7주차(10/13~)부터는 Claude Code + Unity MCP로 바꿨다. 10/31 이후 커밋은 메시지에 Claude를 공동 작성자로 표기했다 | `git log --grep="Co-Authored-By: Claude"` |
 | 2D·3D 아트: ChatGPT/Codex imagegen 시안 후 리터칭, Tripo 3D 모델 | 달성 | Tripo로 적 2종·장애물 3종을 만들고 폴리곤을 줄였다. 메인 아트는 ChatGPT로 생성한 뒤 직접 리터칭했고, 트레일러와 전시 포스터에 썼다 | [asset-register.md](design/asset-register.md), POLISH_NOTES "Tripo 사용 기록", `Assets/Trailer/Art/` |
 | 사운드: Suno BGM | 달성 | | `Assets/Sound/BGM/` |
 | AI 오류를 `ai-error-log.md`에 형식대로 기록 | 미달성 | 중간 이후 발견한 문제는 커밋 메시지와 POLISH_NOTES에 원인·수정·테스트로 남겼지만, 기록 형식(도구·프롬프트·재현 조건)에 맞춰 옮기지 않았다 | `docs/design/ai-error-log.md`(1건), POLISH_NOTES |
