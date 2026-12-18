@@ -58,7 +58,7 @@
 
 | 기획서 항목 | 달성도 | 변경 사유 | 근거 |
 | --- | --- | --- | --- |
-| Android에서 시작·튜토리얼·Deadline 런·결과·재시도를 끊김 없이 실행 | 변경 | 같은 흐름을 Windows 빌드에서 완성했다(1장 플랫폼 변경 참고). 빌드에서만 첫 판 적 처치 때 예외가 나 튜토리얼이 막히던 문제를 고쳤다. Android 빌드는 9/29 개발 빌드가 마지막이고, 중간 이후 Android 실행은 확인하지 못했다. [작업 예정: 제출 전 Android 빌드 실행 확인] | `4671d57`, `f93c259`, `LoadingSceneAcceptanceTests`, `TutorialAcceptanceTests` |
+| Android에서 시작·튜토리얼·Deadline 런·결과·재시도를 끊김 없이 실행 | 변경 | 같은 흐름을 Windows 빌드에서 완성했다(1장 플랫폼 변경 참고). 빌드에서만 첫 판 적 처치 때 예외가 나 튜토리얼이 막히던 문제를 고쳤다. 12/18 최종 리비전의 Android 개발 빌드를 폰에서 실행해 메인 화면과 게임이 동작하는 것을 확인했다. 이때 두 문제를 찾아 고쳤다. 첫째, 9:16보다 긴 폰 화면에서 타이틀 위쪽 띠가 화면 끝에 닿지 않아 틈이 보였다. 띠와 로고를 화면 위쪽 기준으로 배치해 고쳤다. 둘째, 프레임 레이트를 지정하지 않아 Android 기본값인 30fps로 돌아 PC보다 덜 부드러웠다. 모바일에서 60fps를 쓰도록 고쳤다. [작업 예정: 수정한 APK 재확인] | `4671d57`, `f93c259`, `LoadingSceneAcceptanceTests`, `TutorialAcceptanceTests`, `MobileFrameRate.cs` |
 | 캐릭터 1종, 시각 테마 1종, 기본 패턴 A~E 보장 | 초과 달성 | 캐릭터 1종에 무기 스킨을 더했고, 테마 3종, 코스 패턴 프리팹 39개다. 통과가 어려운 Train Wagon 패턴은 기획서 위험 대응대로 제외했다 | [#6](https://github.com/yusun1115/Deadline-4Sec/issues/6), `ccd83f8`, `7a4d864`, `Assets/Prefab/Pattern/`, `ObstaclePatternReworkAcceptanceTests` |
 | 4초 회복 규칙, 핵심 이동·전투, 니어 미스, 점수·콤보, 로컬 최고 기록 | 달성 | | 2장 표, `ffe8aeb`(콤보 HUD) |
 | FSM 전이 재검증, 일반/사망/재시도 흐름의 중복 처리 방지 | 달성 | 전시 결과 화면에서 버튼을 빨리 누르면 랭킹 등록을 건너뛰던 문제가 나와, 결과부터 랭킹까지 다른 입력을 잠그는 상태를 추가했다 | `GameFlowManager.cs`(`GameState`, `ExhibitionResultLocked`), `b521833`, `ExhibitionResultFlowAcceptanceTests` |
@@ -152,4 +152,4 @@
 
 ## 제출 전 남은 작업
 
-- [ ] Android 빌드 실행 확인 후 3장 결과 갱신 ([#21](https://github.com/yusun1115/Deadline-4Sec/issues/21))
+- [ ] 수정한 Android APK를 폰에서 다시 확인 ([#21](https://github.com/yusun1115/Deadline-4Sec/issues/21))

@@ -1,5 +1,5 @@
 {
-    "timestampUtc": "2026-12-18T14:06:52.1793331Z",
+    "timestampUtc": "2026-12-18T15:03:55.6877132Z",
     "unityVersion": "6000.3.7f1",
     "result": "Succeeded",
     "apk": "C:\\UnityProjects\\Deadline-4Sec\\Builds\\Android\\Deadline4Sec-Development.apk",
@@ -8,9 +8,9 @@
         "Assets/Scenes/Loading.unity",
         "Assets/Scenes/EndlessRun.unity"
     ],
-    "apkSizeBytes": 178658906,
-    "totalBuildOutputSizeBytes": 2522437713,
-    "durationSeconds": 880.3122221,
-    "warnings": 69,
+    "apkSizeBytes": 184256520,
+    "totalBuildOutputSizeBytes": 2527406386,
+    "durationSeconds": 225.48059719999999,
+    "warnings": 5,
     "errors": 0
 }
