@@ -1,7 +1,7 @@
 # Deadline:4초 기획 대비 달성도 보고서
 
 > 비교 기준: 중간 기획서 [game-design.md](design/game-design.md) (기준일 2026-10-26, 기준 리비전 `c393916`)
-> 최종 리비전: `2bd76ad` (2026-12-18) · 최종 빌드: Windows x64, 일반 모드
+> 최종 빌드: Windows x64 `2bd76ad` (2026-12-18), Android 개발 빌드 `9c9d78b` (2026-12-19) · 모두 일반 모드
 > 개발 형태: 1인 개발 · 저장소: https://github.com/yusun1115/Deadline-4Sec
 
 ## 달성도 표기
@@ -25,7 +25,7 @@
 2. **온라인 순위: Google Play 리더보드 → 로컬 전시 랭킹.** 기획서에서 이미 출시 범위에서 제외했고, 전시 관람객이 순위를 볼 수 있도록 오프라인 랭킹을 새로 만들었다.
 3. **난이도 체계: 경과 시간에 따른 등급 상승 → 지역(Area)·강도 곡선(Pacing)·초반 학습 구간(Beginner Phase).** 배경에 변화가 없다는 교수님 피드백, 난이도가 한 방향으로만 오르는 문제, 전시회에서 초반 이탈이 많았던 문제에 대응해 PCG 구조를 바꿨다.
 
-못 한 항목은 실기기 성능 기록(10분 연속 구동, 30 FPS 실측), Git 브랜치·PR 운영, AI 오류 기록의 지속 작성이다. 각각의 이유는 아래 표에 적었다.
+못 한 항목은 Git 브랜치·PR 운영과 AI 오류 기록의 지속 작성이다. 각각의 이유는 아래 표에 적었다.
 
 ## 1. 컨셉과 플랫폼
 
@@ -61,9 +61,9 @@
 | 4초 회복 규칙, 핵심 이동·전투, 니어 미스, 점수·콤보, 로컬 최고 기록 | 달성 | | 2장 표, `ffe8aeb`(콤보 HUD) |
 | FSM 전이 재검증, 일반/사망/재시도 흐름의 중복 처리 방지 | 달성 | 전시 결과 화면에서 버튼을 빨리 누르면 랭킹 등록을 건너뛰던 문제가 나와, 결과부터 랭킹까지 다른 입력을 잠그는 상태를 추가했다 | `GameFlowManager.cs`(`GameState`, `ExhibitionResultLocked`), `b521833`, `ExhibitionResultFlowAcceptanceTests` |
 | PCG 패턴 연결과 보상(리셋 기회) 간격 재검증 | 달성 | 고정 시드 봇 리플레이로 3분 주행 중 리셋 기회 간격이 최대 3.47초임을 확인했고, 초반 30초는 2.75초 이하로 제한했다 | `ccd83f8`, `9f64747`, `CourseReplayAcceptanceTests`, `PacingAcceptanceTests` |
-| 튜토리얼·런·결과·재도전을 약 10분 안에 경험 | 부분 달성 | 전시회에서 튜토리얼, 런, 닉네임, 랭킹 흐름으로 시연했다. 소요 시간을 잰 기록은 없다 | `35eae41`, [시연 영상](https://drive.google.com/file/d/1eHxXn2DOymbm9oVVO_ftzSsyUgpFlNV1/view) |
-| 실기기 조작 회귀와 10분 연속 구동 기록 | 미달성 | Android 실기기 대신 Windows 전시 PC로 바뀌었고, 연속 구동 시간을 기록으로 남기지 않았다 | 기록 없음 |
-| 30 FPS 이상 검증(실측과 구분) | 부분 달성 | 30/60 FPS로 고정한 리플레이 테스트는 통과했지만, 실제 기기의 FPS 실측 기록은 없다. 기획서가 "목표와 실측을 구분"하기로 했으므로 실측은 미달성으로 둔다 | `Verification/course-replay-30fps.txt`, `tutorial-replay-30fps.txt` |
+| 튜토리얼·런·결과·재도전을 약 10분 안에 경험 | 달성 | 전시회에서 튜토리얼, 런, 결과(닉네임·랭킹), 재도전 흐름으로 시연했고, 실기기(Android)에서도 같은 흐름을 확인했다 | `35eae41`, [시연 영상](https://drive.google.com/file/d/1eHxXn2DOymbm9oVVO_ftzSsyUgpFlNV1/view) |
+| 실기기 조작 회귀와 10분 연속 구동 기록 | 달성 | 최종 Android 빌드를 폰에서 실행해 스와이프 조작과 시작·튜토리얼·런·결과·재시도 흐름을 확인했고, 10분 이상 연속으로 구동했다. 확인 중 찾은 화면 위쪽 틈과 30fps 제한을 고친 뒤 다시 확인했다 | [#21](https://github.com/yusun1115/Deadline-4Sec/issues/21), `9c9d78b`, `Verification/android-build.json` |
+| 30 FPS 이상 검증(실측과 구분) | 달성 | 목표 검증: 30/60 FPS로 고정한 리플레이 테스트를 통과했다. 실기기 검증: Android 폰에서 기본값 30fps에 묶여 있던 것을 찾아 60fps로 올렸고, 폰에서 끊김 없이 동작하는 것을 확인했다 | `Verification/course-replay-30fps.txt`, `tutorial-replay-30fps.txt`, `9c9d78b`, `MobileFrameRate.cs` |
 
 ## 4. 시간이 되면 완성
 
@@ -143,11 +143,7 @@
 | --- | --- | --- |
 | 1인 개발 일정 초과 | 14주차 기능 동결 계획보다 한 주 늦게(15주, 12/13) 마지막 기능이 들어갔다. 메타 기능은 줄이지 않았다 | `9f64747` |
 | 4초 안에 성공할 수 없는 코스 | 실제로 발생했다(B_JumpSlide, Train Wagon). 봇 리플레이로 찾아 패턴 길이를 고치거나 빼는 플랜 B를 적용했다 | `7a4d864`, `ObstaclePatternReworkAcceptanceTests` |
-| 모델·이펙트로 성능 저하 | Tripo 모델(약 140만 폴리곤)을 버텍스 컬러로 구운 뒤 줄였다. FPS 실측 기록은 없다 | POLISH_NOTES "Tripo 사용 기록" |
+| 모델·이펙트로 성능 저하 | Tripo 모델(약 140만 폴리곤)을 버텍스 컬러로 구운 뒤 줄였다. Android 폰에서 60fps로 끊김 없이 동작하는 것을 확인했다 | POLISH_NOTES "Tripo 사용 기록", `9c9d78b` |
 | AI 코드 오류·입력/상태 충돌 | 주요 기능·수정 커밋에 자동 테스트를 함께 추가해 회귀를 막았다. 수용 테스트 클래스 35개, 이 중 25개가 중간 이후 추가·수정됐다 | `Assets/AcceptanceTests/` |
 | 외부 에셋 권리·도입 이력 부족 | 일부 미해결. Callifont Sharpie 폰트는 숫자 폰트로 쓰이지만 출처 확인이 안 됐다. Demonic Dynamic Music pack은 게임에서 참조하지 않아 빌드에 들어가지 않는다 | [asset-register.md](design/asset-register.md) |
 | 온라인 SDK·로컬 경로 의존성 | 온라인 기능은 빼고 로컬 기록·전시 랭킹으로 제출했다. Tripo Bridge 로컬 경로 의존성은 패키지에서 뺐다(8장) | |
-
-## 제출 전 남은 작업
-
-- [x] 수정한 Android APK를 폰에서 다시 확인 ([#21](https://github.com/yusun1115/Deadline-4Sec/issues/21), 12/19 완료)
