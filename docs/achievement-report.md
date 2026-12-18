@@ -63,7 +63,7 @@
 | 4초 회복 규칙, 핵심 이동·전투, 니어 미스, 점수·콤보, 로컬 최고 기록 | 달성 | | 2장 표, `ffe8aeb`(콤보 HUD) |
 | FSM 전이 재검증, 일반/사망/재시도 흐름의 중복 처리 방지 | 달성 | 전시 결과 화면에서 버튼을 빨리 누르면 랭킹 등록을 건너뛰던 문제가 나와, 결과부터 랭킹까지 다른 입력을 잠그는 상태를 추가했다 | `GameFlowManager.cs`(`GameState`, `ExhibitionResultLocked`), `b521833`, `ExhibitionResultFlowAcceptanceTests` |
 | PCG 패턴 연결과 보상(리셋 기회) 간격 재검증 | 달성 | 고정 시드 봇 리플레이로 3분 주행 중 리셋 기회 간격이 최대 3.47초임을 확인했고, 초반 30초는 2.75초 이하로 제한했다 | `ccd83f8`, `9f64747`, `CourseReplayAcceptanceTests`, `PacingAcceptanceTests` |
-| 튜토리얼·런·결과·재도전을 약 10분 안에 경험 | 부분 달성 | 전시회에서 튜토리얼, 런, 닉네임, 랭킹 흐름으로 시연했다. 소요 시간을 잰 기록은 없다 | `35eae41`, 시연 영상 |
+| 튜토리얼·런·결과·재도전을 약 10분 안에 경험 | 부분 달성 | 전시회에서 튜토리얼, 런, 닉네임, 랭킹 흐름으로 시연했다. 소요 시간을 잰 기록은 없다 | `35eae41`, [시연 영상](https://drive.google.com/file/d/1eHxXn2DOymbm9oVVO_ftzSsyUgpFlNV1/view) |
 | 실기기 조작 회귀와 10분 연속 구동 기록 | 미달성 | Android 실기기 대신 Windows 전시 PC로 바뀌었고, 연속 구동 시간을 기록으로 남기지 않았다 | 기록 없음 |
 | 30 FPS 이상 검증(실측과 구분) | 부분 달성 | 30/60 FPS로 고정한 리플레이 테스트는 통과했지만, 실제 기기의 FPS 실측 기록은 없다. 기획서가 "목표와 실측을 구분"하기로 했으므로 실측은 미달성으로 둔다 | `Verification/course-replay-30fps.txt`, `tutorial-replay-30fps.txt` |
 

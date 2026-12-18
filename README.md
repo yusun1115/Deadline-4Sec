@@ -108,7 +108,7 @@ Title ─▶ Ready ─▶ Playing ─▶ Dying ─┬─▶ RevivePrompt ─▶ 
 
 - 전시: 2026-12-03, 신어관 605호
 - 전시 사진: [작업 예정: 링크]
-- 시연 영상(빌드 실행 화면): [작업 예정: 링크]
+- 시연 영상(빌드 실행 화면): [Google Drive](https://drive.google.com/file/d/1eHxXn2DOymbm9oVVO_ftzSsyUgpFlNV1/view)
 - 홍보 트레일러: [작업 예정: 링크]
 
 ## 7. 생성형 AI 사용 표기
