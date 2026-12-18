@@ -119,6 +119,7 @@ Title ─▶ Ready ─▶ Playing ─▶ Dying ─┬─▶ RevivePrompt ─▶ 
 | --- | --- |
 | ChatGPT | 기획 규칙·범위 정리와 기획서 초안. UI·컨셉 이미지 시안. 메인 아트(포스터·트레일러) 생성 후 직접 리터칭 |
 | Codex | C# 코드 작성·오류 분석 보조, 문서 초안, imagegen으로 UI 시안 |
+| OpenRouter (이미지 생성 모델) | 메뉴 아이콘 4개 생성(`Assets/Art/2D/Generated/UI/AI/`). 지금 게임에 쓰는 것은 설정 아이콘 `ai_icon_settings.png` 1개다. 뒤로 가기·업그레이드 아이콘은 직접 그린 `icon_back.png`, `icon_upgrade.png`로 바꿨고, 스킨 아이콘은 `ai_icon_skin.png` 파일에 직접 그린 그림을 덮어써서 파일 이름만 남았다 |
 | Claude Code (Unity MCP) | 2026-10-31 이후 C# 코드 작성·수정 보조(커밋 메시지에 `Co-Authored-By: Claude`로 표기), 트레일러 제작 도구, 제출 문서(이 README, 달성도 보고서) 초안 |
 | Tripo | 3D 모델 생성(`Assets/Art/3DModel/`). 폴리곤을 줄이고 재질·크기를 직접 조정 |
 | Suno | 배경 음악 2곡(`Assets/Sound/BGM/BGM_MainScreen.mp3`, `BGM_InGame.mp3`) |
